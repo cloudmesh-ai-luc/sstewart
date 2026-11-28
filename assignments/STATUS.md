@@ -9,12 +9,12 @@
 
 
 * due Thus Nov 19/26: 
-    * What concrete progress did you make in your local cloud
-       * include urls to pull requests and/or issues
-    * What progress have you made in chameleon and/or jetstream
-       * include urls to pull requests and/or issues
-     * What progress have you made in your public cloud such as aws, azure, gcp
-        * include urls to pull requests and/or issues
+    * Worked with Professor to find several issues within all clouds:
+         - Created and implemented issue #131 [https://github.com/cloudmesh-ai/cloudmesh-ai-vm/issues/131]
+         - Worked on jetstream and limactl incompatibility [https://github.com/cloudmesh-ai/cloudmesh-ai-vm/issues/129]
+              - Need to do further testing of what happens now if limactl is not installed again now that a fix has been implemented
+         - Found an issue where if OS_CLOUD != default cloud in clouds.yaml, causing the cmx commands not to function properly [https://github.com/cloudmesh-ai/cloudmesh-ai-vm/issues/171]
+           
 * due Thus Dec 03: 
     * What concrete progress did you make in your local cloud
        * include urls to pull requests and/or issues
