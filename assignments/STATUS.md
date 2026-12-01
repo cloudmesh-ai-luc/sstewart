@@ -42,7 +42,7 @@ Always review all:
 
 ### Provider A: Jetstream
   
-- Status: ?
+- Status: Tested and working on limactl integration
 -  Suggestion (GvL):
    - weekly:
      - run smoke tests including the one you created
@@ -56,13 +56,14 @@ Always review all:
        
 ### Provider B: Google Cloud
   
-- Status: Not yet started
+- Status: No new specific tests have been started, but I did assist with implementing a global SSH key manager which affects all clouds.
+  May need to work with Gregor to find an issue/where to start with Google cloud so we can make some specific progress
 - Suggestion  (GvL):
   - weekly:
     - same as Jetstream 
 
 - Provider C: Multipass
-  - Status:  ?
+  - Status:  No new specific tests have been started, but I did assist with implementing a global SSH key manager which affects all clouds
   - Suggestion (Gvl):
     - weekley:
       - same as Jetstream  
