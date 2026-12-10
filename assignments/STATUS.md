@@ -7,13 +7,42 @@
 
 ## Cloudmesh-ai-vm:
 
+
+* due Thus Nov 19/26: 
+    * Worked with Professor to find several issues within all clouds:
+         - Created and implemented issue #131 [https://github.com/cloudmesh-ai/cloudmesh-ai-vm/issues/131]
+         - Worked on jetstream and limactl incompatibility [https://github.com/cloudmesh-ai/cloudmesh-ai-vm/issues/129]
+              - Need to do further testing of what happens now if limactl is not installed again now that a fix has been implemented
+         - Found an issue where if OS_CLOUD != default cloud in clouds.yaml, causing the cmx commands not to function properly [https://github.com/cloudmesh-ai/cloudmesh-ai-vm/issues/171]
+           
+* due Thus Dec 03: 
+    * What concrete progress did you make in your local cloud
+       * include urls to pull requests and/or issues
+        * include the link to your smoke test results in cloudmesh-ai-vm-results
+    * What progress have you made in chameleon and/or jetstream
+        * include urls to pull requests and/or issues
+        * include the link to your smoke test results in cloudmesh-ai-vm-results
+     * What progress have you made in your public cloud such as aws, azure, gcp
+        * include urls to pull requests and/or issues
+        * include the link to your smoke test results in cloudmesh-ai-vm-results
+* due Thus Dec 10: 
+    * What concrete progress did you make in your local cloud
+       * include urls to pull requests and/or issues
+        * include the link to your smoke test results in cloudmesh-ai-vm-results
+    * What progress have you made in chameleon and/or jetstream
+        * include urls to pull requests and/or issues
+        * include the link to your smoke test results in cloudmesh-ai-vm-results
+     * What progress have you made in your public cloud such as aws, azure, gcp
+        * include urls to pull requests and/or issues
+        * include the link to your smoke test results in cloudmesh-ai-vm-results
+          
 Always review all:
 * Issues: <https://github.com/cloudmesh-ai/cloudmesh-ai-vm/issues>
 * PRs: <https://github.com/cloudmesh-ai/cloudmesh-ai-vm/pulls>
 
 ### Provider A: Jetstream
   
-- Status: ?
+- Status: Tested and working on limactl integration
 -  Suggestion (GvL):
    - weekly:
      - run smoke tests including the one you created
@@ -27,13 +56,14 @@ Always review all:
        
 ### Provider B: Google Cloud
   
-- Status: Not yet started
+- Status: No new specific tests have been started, but I did assist with implementing a global SSH key manager which affects all clouds.
+  May need to work with Gregor to find an issue/where to start with Google cloud so we can make some specific progress
 - Suggestion  (GvL):
   - weekly:
     - same as Jetstream 
 
 - Provider C: Multipass
-  - Status:  ?
+  - Status:  No new specific tests have been started, but I did assist with implementing a global SSH key manager which affects all clouds
   - Suggestion (Gvl):
     - weekley:
       - same as Jetstream  
