@@ -2,13 +2,15 @@
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ...api.dependencies import get_current_operator, require_roles
-from ...database import get_db
+import logging
+
+from ...database import SessionLocal, get_db
 from ...models import EmergencyMessage, MessageEvent, Operator, MessageTriageResult
 
 from ...services.triage import (
@@ -21,12 +23,22 @@ from ...services.triage import (
 from ...services.config import get_ollama_config
 
 
+
+
 Priority = Literal[
     "UNCLASSIFIED",
     "LOW",
     "MODERATE",
     "HIGH",
     "CRITICAL",
+]
+
+MessageStatus = Literal[
+    "NEW",
+    "IN_REVIEW",
+    "IN_PROGRESS",
+    "RESOLVED",
+    "CLOSED",
 ]
 
 OverridePriority = Literal[
@@ -48,6 +60,7 @@ class MessageRead(BaseModel):
     id: int
     content: str
     priority: Priority
+    status: MessageStatus
     created_at: datetime
     updated_at: datetime
 
@@ -89,9 +102,99 @@ class PriorityUpdate(BaseModel):
         description="Optional explanation for the priority change.",
     )
 
+class StatusUpdate(BaseModel):
+    status: MessageStatus
+    reason: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Optional explanation for the status change.",
+    )
+
 
 router = APIRouter()
 
+logger = logging.getLogger(__name__)
+
+
+def run_background_triage(message_id: int):
+    """Generate and save an AI recommendation for a submitted message."""
+
+    db = SessionLocal()
+
+    try:
+        message = db.get(EmergencyMessage, message_id)
+
+        if message is None:
+            logger.warning(
+                "Background triage skipped: message %s not found.",
+                message_id,
+            )
+            return
+
+        try:
+            result = analyze_message(message.content)
+
+        except (OllamaUnavailableError, OllamaResponseError) as exc:
+            db.rollback()
+
+            logger.warning(
+                "Background triage failed for message %s: %s",
+                message_id,
+                exc,
+            )
+
+            failure_event = MessageEvent(
+                message_id=message.id,
+                actor_id=None,
+                event_type="AI_TRIAGE_FAILED",
+                details=str(exc),
+            )
+
+            db.add(failure_event)
+            db.commit()
+            return
+
+        config = get_ollama_config()
+
+        triage_record = MessageTriageResult(
+            message_id=message.id,
+            requested_by_operator_id=None,
+            suggested_priority=result.suggested_priority,
+            suggested_category=result.suggested_category,
+            explanation=result.explanation,
+            confidence=result.confidence,
+            model_name=config["model"],
+        )
+
+        audit_event = MessageEvent(
+            message_id=message.id,
+            actor_id=None,
+            event_type="AI_TRIAGE_COMPLETED",
+            new_value=result.suggested_priority,
+            details=(
+                f"AI model: {config['model']}; "
+                f"category: {result.suggested_category}; "
+                f"confidence: {result.confidence}"
+            ),
+        )
+
+        db.add_all([triage_record, audit_event])
+        db.commit()
+
+        logger.info(
+            "Background triage completed for message %s.",
+            message_id,
+        )
+
+    except Exception:
+        db.rollback()
+        logger.exception(
+            "Unexpected error during background triage for message %s.",
+            message_id,
+        )
+
+    finally:
+        db.close()
 
 @router.post(
     "/messages",
@@ -100,7 +203,7 @@ router = APIRouter()
 )
 def create_message(
     payload: MessageCreate,
-    current_operator: Operator = Depends(get_current_operator),
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     message = EmergencyMessage(
@@ -115,10 +218,10 @@ def create_message(
 
         event = MessageEvent(
             message_id=message.id,
-            actor_id=current_operator.id,
+            actor_id=None,
             event_type="CREATED",
             new_value="UNCLASSIFIED",
-            details="Synthetic emergency message created.",
+            details="Public synthetic emergency message submitted.",
         )
 
         db.add(event)
@@ -128,6 +231,12 @@ def create_message(
     except Exception:
         db.rollback()
         raise
+
+    # Run AI analysis only after the message has been committed.
+    background_tasks.add_task(
+        run_background_triage,
+        message.id,
+    )
 
     return message
 
@@ -199,6 +308,50 @@ def update_priority(
 
     return message
 
+@router.patch("/messages/{msg_id}/status", response_model=MessageRead)
+def update_message_status(
+    msg_id: int,
+    payload: StatusUpdate,
+    current_operator: Operator = Depends(get_current_operator),
+    db: Session = Depends(get_db),
+):
+    message = db.get(EmergencyMessage, msg_id)
+
+    if message is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Message not found.",
+        )
+
+    old_status = message.status
+    new_status = payload.status
+
+    # Avoid creating duplicate audit events for unchanged statuses.
+    if old_status == new_status:
+        return message
+
+    message.status = new_status
+
+    event = MessageEvent(
+        message_id=message.id,
+        actor_id=current_operator.id,
+        event_type="STATUS_UPDATED",
+        old_value=old_status,
+        new_value=new_status,
+        details=payload.reason or "Message status updated.",
+    )
+
+    db.add(event)
+
+    try:
+        db.commit()
+        db.refresh(message)
+
+    except Exception:
+        db.rollback()
+        raise
+
+    return message
 
 @router.post("/messages/{msg_id}/review")
 def add_review(

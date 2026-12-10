@@ -2,7 +2,7 @@
 """Local AI-assisted emergency message triage."""
 
 import httpx
-
+import re
 from pydantic import BaseModel, Field
 from typing import Literal
 
@@ -85,6 +85,60 @@ Your output is a suggestion for a human operator.
 A human operator always makes the final decision.
 """
 
+def apply_priority_safeguards(
+    message_text: str,
+    result: TriageResult,
+) -> TriageResult:
+    """Apply deterministic priority safeguards to AI suggestions."""
+
+    high_risk_patterns = [
+        r"\bunconscious\b",
+        r"\bunresponsive\b",
+    ]
+
+    negation_pattern = re.compile(
+        r"\b(?:not|never|no longer)\s+(?:currently\s+)?$",
+        re.IGNORECASE,
+    )
+
+    has_high_risk_indicator = False
+
+    for pattern in high_risk_patterns:
+        for match in re.finditer(pattern, message_text, re.IGNORECASE):
+            preceding_text = message_text[:match.start()]
+
+            if negation_pattern.search(preceding_text):
+                continue
+
+            has_high_risk_indicator = True
+            break
+
+        if has_high_risk_indicator:
+            break
+
+    if (
+        has_high_risk_indicator
+        and result.suggested_priority
+        in {"UNCLASSIFIED", "LOW", "MODERATE"}
+    ):
+        explanation = (
+            "The message reports an unconscious or unresponsive person. "
+            "The project's educational safety rubric sets a minimum "
+            "suggested priority of HIGH. "
+            f"Original model explanation: {result.explanation}"
+        )[:500]
+
+        return result.model_copy(
+            update={
+                "suggested_priority": "HIGH",
+                "explanation": explanation,
+            }
+        )
+
+    return result
+
+
+
 
 def analyze_message(message_text: str) -> TriageResult:
     """Analyze a synthetic emergency message using Ollama."""
@@ -134,11 +188,9 @@ def analyze_message(message_text: str) -> TriageResult:
         response_data = response.json()
         generated_content = response_data["message"]["content"]
 
-        result = TriageResult.model_validate_json(
-            generated_content
-        )
+        result = TriageResult.model_validate_json(generated_content)
 
-        return result
+        return apply_priority_safeguards(message_text, result)
 
     except (ValueError, KeyError, TypeError) as exc:
         raise OllamaResponseError(

@@ -6,13 +6,8 @@ from dotenv import load_dotenv
 
 CONFIG_FILE = Path.home() / ".config" / "911" / "env"
 
-if not CONFIG_FILE.is_file():
-    raise FileNotFoundError(
-        f"Configuration file not found: {CONFIG_FILE}"
-    )
-
-load_dotenv(CONFIG_FILE)
-
+if CONFIG_FILE.is_file():
+    load_dotenv(CONFIG_FILE)
 
 def get_database_config() -> dict:
     required = [

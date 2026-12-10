@@ -8,7 +8,7 @@ SQLAlchemy models defined in the project.
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
-
+from fastapi.middleware.cors import CORSMiddleware
 # Import the routers that implement the required endpoints.
 from .api.routes import auth, messages
 
@@ -49,6 +49,14 @@ def create_app() -> FastAPI:
         CRUD endpoint.
         """
         return JSONResponse(content={"status": "ready"})
+
+    app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
     return app
 
