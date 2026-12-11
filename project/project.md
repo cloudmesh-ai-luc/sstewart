@@ -178,7 +178,7 @@ This allows the frontend and backend to communicate through a consistent applica
 
 Ollama provides a locally hosted interface for running the language model.
 
-Rather than relying on a third-party hosted AI API, the application communicates with an Ollama service running in its own Docker container.
+Rather than relying on a third-party hosted AI API, the application communicates with an Ollama service running in its own Docker container. It was chosen to support a local implementation of Ollama due to the sensitive information or PPI that may be passed in the message submission.
 
 The backend sends requests to Ollama over the internal Docker network using its HTTP API.
 
